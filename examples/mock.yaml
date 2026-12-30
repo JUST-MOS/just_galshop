@@ -1,0 +1,31 @@
+# Mock observation run reusing a shared SED library.
+assign:
+  settings:
+    sed_library: quickstart/physical-run/sed-lib
+workdir: shared-physical-run
+input:
+  path: quickstart/halos.h5
+observer: [125, -174.792458, 125]  # comoving Mpc/h
+cosmology:
+  H0: 70
+  Om0: 0.27
+  Ob0: 0.0469
+  sigma8: 0.82
+  ns: 0.95
+hod:
+  model:
+    log_host_min: 12
+    log_sat_min: 10
+sfh:
+  settings:
+    first_bin: 18
+    n_bins: 20
+photometry:
+  settings:
+    filters:
+      - demo: demo.dat
+observe:
+  model:
+    # Illustrative values only, no empirical calibration for demo.
+    ec: {demo: [1.0, 0.5]}
+    noise: {demo: [22.0, 0.02, 0.3]}

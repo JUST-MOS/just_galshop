@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "galshop"
+license = {text = "MIT"}
+version = "0.1.0.dev0"
+description = "Halo occupation, empirical star formation histories and multiband AB photometry"
+readme = "README.md"
+requires-python = ">=3.7"
+dependencies = ["numpy>=1.21,<2", "scipy>=1.6.2", "h5py>=3.8", "colossus>=1.2.19", "numba>=0.55", "PyYAML>=6"]
+
+[project.optional-dependencies]
+sdss = ["fsps>=0.4.3"]
+
+[tool.setuptools]
+packages = ["galshop"]
+
+[project.scripts]
+galshop = "galshop.__main__:main"
+
+[tool.setuptools.package-data]
+galshop = ["default.yaml"]

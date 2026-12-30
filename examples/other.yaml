@@ -1,0 +1,3 @@
+photometry:
+  settings:
+    filters: [{demo: demo.dat}]

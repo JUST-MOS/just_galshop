@@ -1,0 +1,196 @@
+# GalSHOP | Full settings and scientific parameters
+# Paths are relative to the YAML file. New sessions can reuse stage products.
+# Use a new workdir for a different realization. Auto does not compare parameters.
+
+# Global settings
+workdir: run                # stage products and logs
+input:
+  path: null              # HDF5 file unless run(..., source=...)
+  group: "/"              # HDF5 group within input file
+  fields: {}              # canonical name -> dataset name or [dataset, column], see docs/halo_catalog.md
+  rs_unit: Mpc/h          # comoving rs only (Mpc/h or kpc/h), xyz always comoving Mpc/h
+  start: null             # first zero-based row (inclusive)
+  stop: null              # exclusive end of contiguous slice
+output:
+  path: null              # optional single-file export for Python run() only
+observer: null            # [x, y, z] comoving Mpc/h; required
+rsd: true                 # apply redshift-space distortions along physical LOS (km/s)
+cosmology:                 # flat parent simulation, chi(z) and rho_m(0) for R200m
+  H0: null                # km/s/Mpc
+  Om0: null               # matter density parameter
+  Ob0: 0.045              # baryon density parameter
+  sigma8: 0.80            # amplitude of matter fluctuations
+  ns: 0.96                # scalar spectral index
+
+# The same cosmology sets luminosity distances and h for mass conversions.
+# SFH and SED construction use SSP ages independently of cosmology.
+
+# Independent RNG streams. Only noise can change during reobserve().
+# batches controls mass and satellite positions, galaxy controls type, NFW
+# lookup and velocity, blue samples with replacement, rank orders red galaxies.
+seeds:
+  batches: 20261229
+  galaxy: 20261228
+  blue: 20261228
+  rank: 20261230
+  noise: 42
+
+# 1. Halo occupation and halo quenching
+# iHOD prescription after Zu & Mandelbaum (2015), with production parameters.
+hod:
+  settings:
+    batches: 60             # number of HOD batches, capped by retained halo count; impacts draw order
+  model:
+    log_host_min: 11.0      # strict > log10 M200m [Msun/h]
+    log_sat_min: 9.0        # sat stellar threshold log10(Msun/h^2)
+    # iHOD (hod.py). Rerun HOD and assignment after changing these parameters.
+    # All logs base 10 except ln. mh=log M200m [Msun/h], ms=log Ms [Msun/h^2].
+    # Physical pivots below are log10(M/Msun). Zu & Mandelbaum (2015)
+    # quote mh1=12.10 in Msun/h and ms0=10.31 in Msun/h^2 at h_ref=0.72.
+    # The satellite pivot in eqs. 23-24 is 12 in Msun/h_ref^2.
+    # For simulation h=H0/100 let H=mh1+log(h), S=ms0+2log(h), m=10^(ms-S).
+    # Inverse SHMR F(ms)=H+beta*log(m)+m^delta/(1+m^(-gamma))-0.5.
+    # Scatter in dex = [sigma + eta*max(mh-H,0)]*log10(e).
+    # At stellar threshold ms, p=satellite_pivot+log(h), for j=sat,cut
+    # log M_j = p + log B_j + beta_j*(F(ms)-p). Both B are dimensionless.
+    # Mean Nsat = P(central above ms)*(Mh/Msat)^alpha_sat*exp(-Mcut/Mh).
+    mh1: 12.24266750356873
+    ms0: 10.595335007137464
+    satellite_pivot: 12.285335007137464
+    beta: 0.33
+    delta: 0.42
+    gamma: 1.21
+    sigma: 0.50  # ln stellar scatter
+    eta: -0.04
+    B_sat: 8.98
+    beta_sat: 0.90
+    B_cut: 0.86
+    beta_cut: 0.41
+    alpha_sat: 1.0
+    # [physical log10(Mq/Msun), mu] for 1-exp(-(Mh/Mq)^mu) in like units.
+    # Zu & Mandelbaum (2016), 12.25 and 12.30 in Msun/h at h_ref=0.72.
+    q_c: [12.392667503568731, 0.42]
+    q_s: [12.442667503568732, 0.16]
+    fc: 0.86  # c_sat/c_dm for NFW offsets
+    alpha_c: 0.27  # central and satellite 1D velocity sigma = alpha * vrms/sqrt(3)
+    alpha_s: 0.81
+    n_nfw: 100000  # shared NFW lookup table length
+
+# Optional angular randoms. Explicit rectangular limits in degrees.
+random:
+  enabled: false
+  multiplier: 10
+  seed: 42
+  ra: null                  # [min, max], use continuous angles through the meridian
+  dec: null                 # [min, max], uniform in Dec as in the legacy catalogue
+
+# 2. Star formation histories
+sfh:
+  settings:
+    first_bin: 8            # bin i starts at 8 + i/10 in physical log10(Mstar/Msun)
+    n_bins: 37              # 0.1 dex bins, [8.8, 12.5) by default, indices 0..47
+    per_type: 5000          # rebuilt templates per bin and type, ignored for archive
+    seed: 0                 # RNG seed for library construction
+  model:
+    # Stellar population and SFMS; physical log10 Msun masses, SFMS log sSFR per yr.
+    # config/parameters.py rb_params_f and stellar.py, fitted locally at z=0.03-0.05.
+    # With D=lgMs-pivot, pairs give intercept + slope*D unless noted.
+    # Smooth SFR [Msun/yr] = 10^s0 * u^kappa * exp(-u) after onset,
+    # u=(t0-lookback age)/tau. t0 and tau = first [Gyr] * 10^(second*D).
+    # Av [mag], lgZ=log10(Z/Zsun). Scatter pairs evaluated at mean D per bin/type.
+    # shape_scatter [dex] varies log t0 (red) or target log sSFR (blue).
+    # Av_scatter [mag] and Z_scatter [dex] have correlation rho.
+    # DRW scatter [dex] in log SFR and correlation time drw_tau [Gyr].
+    # Zero DRW amplitude skips the production DRW renormalization too.
+    red:
+      s0: [1.5046, 0.9869]
+      kappa: [0.9993, 0.0245]
+      t0: [10.8712, 0.0244]
+      tau: [1.2473, -0.0419]
+      Av: [0.1097, -0.0052]
+      lgZ: [-0.0736, 0.1148]
+      shape_scatter: [0.03, 0.0]
+      Av_scatter: [0.1, 0.0]
+      Z_scatter: [0.08, -0.03]
+      rho: 0.1
+      drw_scatter: [0.14, 0.0]
+      drw_tau: 2.0
+    blue:
+      s0: [1.2097, 0.9405]
+      kappa: [1.5131, 0.0040]
+      t0: [9.5473, 0.0416]
+      tau: [1.9164, -0.0820]
+      Av: [0.7211, 0.3588]
+      lgZ: [-0.2831, 0.3434]
+      shape_scatter: [0.25, 0.0]
+      Av_scatter: [0.2, 0.0]
+      Z_scatter: [0.40, 0.0]
+      rho: 0.4
+      drw_scatter: [0.14, 0.0]
+      drw_tau: 2.0
+    pivot: 10.4
+    returned: 0.42  # fraction of formed mass returned to the ISM
+    # t0 is an SFH shape parameter. Only the supplied SSP ages enter synthesis.
+    sfms: [-10.086, -0.33]  # log sSFR intercept and slope at physical lgMs=10
+
+# 3. Stellar population synthesis
+sed:
+  settings:
+    ssp: null               # SSP directory or compact HDF5 file
+    lines: null             # CSV grids required for nonzero line_scale
+    version: null           # optional data release label
+    rank_filters: null      # default FSPS SDSS g,r. Supply [ {g: g.dat}, {r: r.dat} ] for local copies.
+  model:
+    dust_index: -0.7  # attenuation optical depth (Av/1.086)*(lambda/5500 A)^index
+    line_fwhm: 10.0  # Gaussian FWHM [rest Angstrom]
+    line_scale: 1.0  # empirical line luminosity multiplier, zero disables lines
+
+# 4. Galaxy to template assignment
+assign:
+  settings:
+    sed_library: null       # existing shared library, read-only. Otherwise use workdir/sed-lib.
+    mode: archive           # Python run() only, archive or in-memory rebuild. Auto builds missing local bins.
+  model:
+    # Target Spearman rho (red centrals, red satellites) within a complete bin,
+    # log halo mass vs reference SDSS g-r. Each in [-1,1]. Rerun assignment on change.
+    rank: [0.5, 0.5]
+
+# 5. Synthetic photometry
+photometry:
+  settings:
+    chunk: 8192             # galaxies per apparent integration task, does not split ranks
+    workers: 1              # threads sharing read-only spectra
+    # Reobserve for filters, EC or noise. Use {X: response.dat} for custom bands.
+    # Vacuum Angstrom, dimensionless photon response in d ln(lambda), AB 3631 Jy.
+    # SED must cover all filter nodes at z_obs and reference z=0.1 (M at 10 pc).
+    filters: [u, g, r, i, z]
+  model:
+    # Photometric calibration; physical log10 Msun masses. Recompute photometry only.
+    # Add a + b*(lgMs-cal_pivot) + delta [mag] using cal_red or cal_blue.
+    # December convention delta=-2.5*log10(1.1) once on M and m. absolute_delta
+    # applies to SDSS M only. Custom M and m both use apparent_delta.
+    cal_red: [-0.275, 0.085]
+    cal_blue: [-0.207, -0.058]
+    cal_pivot: 10.4
+    apparent_delta: -0.10348171289556268
+    absolute_delta: -0.10348171289556268
+
+# 6. Optional observational effects
+observe:
+  model:
+    ec: false               # true for SDSS or {X: [Q_red, Q_blue]}
+    noise: false            # true for SDSS or {X: [m5, floor, slope]}
+    z0: 0.1                 # reference redshift for EC
+    sigma_max: 1.0          # max magnitude error for injection; inject below or equal
+    ec_pair: [1.8, 0.8]     # Q for red, blue [mag per unit redshift], mag_ec.py
+    noise_params:           # SDSS main v2, 5-sigma depth [AB mag], floor [mag], slope [1/mag]
+      u: [21.03, 0.02, 0.248]
+      g: [22.78, 0.01, 0.322]
+      r: [22.53, 0.01, 0.321]
+      i: [22.18, 0.01, 0.314]
+      z: [20.43, 0.02, 0.329]
+      # scatter(mag, m5, floor, slope) = sqrt(floor^2 + ((2.5/ln(10)/5) * 10^(slope*(mag-m5)))^2)
+      # EC subtracts Q*(z_obs - z0) from M, m before noise on m; bands u,g,r,i,z map Q via ec_pair.
+
+# Reserved for future diagnostic plots. No figures are generated.
+diagnostics: {}

@@ -1,0 +1,36 @@
+workdir: physical-run
+input:
+  path: halos.h5
+observer:
+  - 125.0
+  - -174.792458
+  - 125.0
+  # comoving Mpc/h
+cosmology:
+  H0: 70
+  Om0: 0.27
+  Ob0: 0.0469
+  sigma8: 0.82
+  ns: 0.95
+hod:
+  model:
+    log_host_min: 12
+    log_sat_min: 10
+sfh:
+  settings:
+    first_bin: 18  # 9.8 <= log10(Mstar/Msun) < 11.8
+    n_bins: 20
+    per_type: 100
+sed:
+  settings:
+    ssp: ssp.h5
+    rank_filters:
+      - g: g.dat
+      - r: r.dat
+  model:
+    line_scale: 0.0   # the compact continuum grid does not resolve emission lines
+photometry:
+  settings:
+    filters:
+      - g: g.dat
+      - r: r.dat

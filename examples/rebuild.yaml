@@ -1,0 +1,33 @@
+# Rebuild run on the same geometry, HOD and SFH bins with an SSP library.
+workdir: rebuild-physical-run
+input:
+  path: quickstart/halos.h5
+observer: [125, -174.792458, 125]  # comoving Mpc/h
+cosmology:
+  H0: 70
+  Om0: 0.27
+  Ob0: 0.0469
+  sigma8: 0.82
+  ns: 0.95
+hod:
+  model:
+    log_host_min: 12
+    log_sat_min: 10
+sfh:
+  settings:
+    first_bin: 18
+    n_bins: 20
+    per_type: 4
+sed:
+  settings:
+    ssp: quickstart/ssp.h5
+    rank_filters:
+      - g: quickstart/g.dat
+      - r: quickstart/r.dat
+  model:
+    dust_index: -0.8
+    line_scale: 0.0
+photometry:
+  settings:
+    filters:
+      - demo: demo.dat
