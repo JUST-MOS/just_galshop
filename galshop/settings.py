@@ -11,6 +11,20 @@ from .pool import Library, Rebuild
 from .photometry import Filter, sdss
 
 
+def asset(name):
+    """Return the package path of the requested data file or directory."""
+    return Path(__file__).parent / "assets" / name
+
+
+def supply_defaults(cfg):
+    """Resolve omitted SSP and line paths in a flat configuration in place."""
+    data = cfg["data"]
+    if data["ssp"] is None:
+        data["ssp"] = str(asset("ssp20.h5"))
+    if data["lines"] is None:
+        data["lines"] = str(asset("lines"))
+
+
 def _deep_merge(base, override, prefix=""):
     """Apply overrides to a config tree, rejecting unknown options by dotted path."""
     out = copy.deepcopy(base)
@@ -71,10 +85,6 @@ def init_config(path, full=False):
             "cosmology:\n"
             "  H0: 70\n"
             "  Om0: 0.30\n"
-            "sed:\n"
-            "  settings:\n"
-            "    ssp: ssp\n"
-            "    lines: lines\n"
             "photometry:\n"
             "  settings:\n"
             "    filters: [g, r, i]\n"
@@ -196,6 +206,7 @@ def load_config(config, *, base_config=None):
     else:
         template = grouped(base_config) if base_config is not None else default
         merged = flatten(_deep_merge(template, override))
+    supply_defaults(merged)
     return _walk_resolve(merged, base)
 
 

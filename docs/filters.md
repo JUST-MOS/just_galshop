@@ -15,9 +15,9 @@ photometry:
     filters: [g, {demo: demo.dat}]
 ```
 
-A bare SDSS name (`u g r i z`) loads the FSPS response. A mapping reads a text file relative to the YAML file. Each band needs a unique name. To run without FSPS, supply files for all output bands and the SDSS g and r curves in `sed.settings.rank_filters`, as in the [quick start](../examples/quickstart/config.yaml).
+A bare SDSS name (`u g r i z`) loads a bundled SDSS response. A mapping reads a text file relative to the YAML file. Each band needs a unique name. Template ranking always uses SDSS g and r. You can override those two curves with `sed.settings.rank_filters`.
 
-The AB flux density is ∫R fν d ln λ / ∫R d ln λ with a zero point of 3631 Jy. The redshifted spectrum must cover both endpoints of every response, including zero-response knots. Check coverage at each observed redshift and at z = 0.1.
+The AB flux density is ∫R fν d ln λ / ∫R d ln λ with a zero point of 3631 Jy. The redshifted spectrum must cover both endpoints of every response, including zero-response knots. Check coverage at each observed redshift and at z = 0.1. The packaged continuum covers 2010–11590 Å at the bin centres. Narrow filters may require higher resolution even when the wavelength range is sufficient.
 
 - `M_demo` uses the spectrum shifted to z = 0.1 and placed at 10 pc.
 - `m_demo` uses the observed redshift and luminosity distance.

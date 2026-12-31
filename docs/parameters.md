@@ -13,18 +13,20 @@ The HOD parameters `mh1`, `ms0`, `satellite_pivot` and the masses in `q_c` and `
 ## Build a library
 
 1. `galshop sfh config.yaml` draws mass-dependent histories for both types. Quiescent galaxies scatter in log onset lookback time, star-forming galaxies in log specific SFR. A damped random walk adds variability. The model draws dust attenuation and metallicity jointly.
-2. `galshop sed config.yaml` integrates each history against SSP spectra, attenuates the stellar continuum and adds optional empirical emission lines.
+2. `galshop sed config.yaml` integrates each history against SSP spectra, attenuates the stellar continuum and stores empirical line luminosities separately. The photometry stage integrates both components through each band.
 
 Each template bin spans 0.1 dex in **physical** stellar mass. The lower edge is `8 + first_bin / 10` (inclusive) and the upper edge is `8 + (first_bin + n_bins) / 10` (exclusive). Bin IDs run from 0 to 47. The default range is [8.8, 12.5). The satellite threshold does not limit central masses. Cover the full range of galaxy masses at assignment.
 
 The sampled quiescent onset lookback time `t0` in Gyr is a fitted parameter of the star formation history shape and may exceed the age of the Universe. Synthesis uses only the supplied simple stellar population ages, and `t0` should not be interpreted as a physical formation redshift.
 
-## Supply the scientific data
+## Optional data overrides
+
+The [bundled data](ssp.md) cover the default settings. To replace them, supply matching grids.
 
 - Set `sed.settings.ssp` to a directory of `Spec_Z_{metal:.2f}.h5` tables. The zero-metallicity-offset file contains `wave` in vacuum Å and descending lookback `age` in Gyr. Each file provides `spec[age, wavelength]` in Lsun/Å per initial solar mass. The interpolation grid uses log10(Z/Zsun) from −1.20 to 0.79 in 0.01 dex steps, selecting the nearest table.
-- A single HDF5 file with `wave`, `age` and `spec/{metal:.2f}` also works. The quick start uses 180 wavelength samples and omits emission lines. Use full-resolution spectra for scientific analyses.
-- For nonzero `sed.model.line_scale`, provide the empirical `*_corrected_flux_grid.csv` tables in `sed.settings.lines`. Each line uses a grid of luminosities in 10⁴² erg/s over physical log stellar mass and log specific SFR. See [stellar.py](../galshop/stellar.py) for the line list and exact grid. Set `line_scale: 0.0` to omit the lines.
-- Full-resolution SSP tables and empirical line data must be obtained separately from their providers. Archive the inputs and their checksums with your project.
+- A single HDF5 file with `wave`, `age` and `spec/{metal:.2f}` also works. The default uses the single-file format. Use a fresh work directory after changing input spectra.
+- To replace the bundled line tables, supply a directory of `*_corrected_flux_grid.csv` tables in `sed.settings.lines`. Each line uses a grid of luminosities in 10⁴² erg/s over physical log stellar mass and log specific SFR. See [stellar.py](../galshop/stellar.py) for the line list and exact grid. Set `line_scale: 0.0` to omit the lines.
+- `line_fwhm` is the rest-frame Gaussian width at half maximum in Å. The default is 10 Å. Use a response grid fine enough to resolve narrower lines.
 
 ## Reuse
 

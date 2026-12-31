@@ -10,7 +10,7 @@ from scipy.stats import rankdata
 from .config import Data, Stellar
 from .products import check_bin
 from .photometry import magnitudes, sdss
-from .stellar import grids, histories, spectra
+from .stellar import LINES, grids, histories, spectra
 
 
 @dataclass(frozen=True)
@@ -77,19 +77,33 @@ def draw_bin(data, model, index, rebuild):
 
 
 def synthesize_bin(data, model, history, bands=None):
-    """Inputs data, model, history from draw_bin, optional (g,r) Filter tuple bands; returns pool arrays and gr (mag) for red rows."""
+    """Build rest continuum and integrated line luminosities for one history bin.
+
+    Return template arrays and the quiescent reference g-r colours in mag.
+    bands optionally supplies two SDSS responses for ranking.
+    """
     wave, age = grids(data)
     blocks = []
     for gt in (0, 1):
         mask = history["gt"] == gt
-        block = spectra(data, wave, age, history["sfh"][mask], history["av"][mask], history["metal"][mask], model)
+        block = spectra(data, wave, age, history["sfh"][mask], history["av"][mask],
+                        history["metal"][mask], model, separate_lines=True)
         block["gt"] = history["gt"][mask]
         blocks.append(block)
     pool = {key: np.concatenate([b[key] for b in blocks]) for key in blocks[0]}
-    # Rank in SDSS g-r irrespective of the requested output filters.
+    # Rank in SDSS g-r irrespective of the requested output filters; sed remains the continuum.
     idx = np.flatnonzero(history["gt"] == 0)
     filters = bands if bands is not None else sdss("gr")
-    mags = magnitudes(wave, pool["sed"], idx, None, filters, absolute=True)
+    mags = magnitudes(
+        wave,
+        pool["sed"],
+        idx,
+        None,
+        filters,
+        absolute=True,
+        line_luminosity=pool.get("line_luminosity"),
+        line_fwhm=model.stellar.line_fwhm,
+    )
     pool["gr"] = mags["g"] - mags["r"]
     return pool
 
@@ -132,21 +146,93 @@ class Library:
         return pool
 
 
-def selected_seds(source, picks):
-    """Return selected spectra and their local row map without large HDF5 fancy indexing."""
+def selected_seds(source, picks, line_luminosity=None):
+    """Return selected spectra, row map, line luminosities, and line FWHM.
+
+    source: memory spectra or Path to HDF5; picks: row indices.
+    line_luminosity: optional (n, 11) integrated solar luminosity array [L_sun].
+    Returns continuum (source units), mapping, lines [L_sun] or None, and
+    fwhm (source units) or None.
+    """
     rows, mapping = np.unique(picks, return_inverse=True)
     if isinstance(source, Path):
         with h5py.File(source, "r") as f:
-            ds = f["sed"]
+            if "sed" in f:
+                ds = f["sed"]
+                lines = None
+                fwhm = None
+            else:
+                ds = f["continuum"]
+                lines = f["line_luminosity"][:] if "line_luminosity" in f else None
+                if lines is not None and ("line_wavelength" not in f or
+                        not np.array_equal(f["line_wavelength"][:], list(LINES.values()))):
+                    raise ValueError(f"{source}: line wavelengths do not match the expected order")
+                fwhm = f["line_fwhm"][()] if lines is not None else None
             if len(rows) > len(ds)//2:
-                return ds[:], picks
+                return ds[:], picks, lines, fwhm
             values = np.empty((len(rows), ds.shape[1]), dtype=ds.dtype)
             # Read sparse selections in contiguous runs, in increasing order.
             breaks = np.r_[0, np.flatnonzero(np.diff(rows) != 1)+1, len(rows)]
             for a, b in zip(breaks, breaks[1:]):
                 values[a:b] = ds[rows[a]:rows[b-1]+1]
-            return values, mapping
-    return source, picks
+            if lines is not None:
+                lines = lines[rows]
+            return values, mapping, lines, fwhm
+    return source, picks, line_luminosity, None
+
+
+def read_spectrum(folder, index, row, wave=None):
+    """Return one rest-frame template spectrum.
+
+    Inputs: folder library directory; index mass-bin index; row template row;
+    wave optional strictly increasing rest wavelengths in Angstrom.
+    Outputs: (wavelength Angstrom, rest luminosity density Lsun/Angstrom).
+    """
+    folder = Path(folder)
+    with h5py.File(folder / 'grid.h5', 'r') as gf, \
+         h5py.File(folder / f'bin_{index:03d}.h5', 'r') as f:
+        check_bin(f, index)
+        grid = gf['wave'][:]
+        if wave is not None:
+            out_wave = np.asarray(wave, dtype=float)
+            if out_wave.ndim != 1 or not out_wave.size or not np.all(np.diff(out_wave) > 0):
+                raise ValueError('wave must be strictly increasing')
+            if out_wave[0] < grid[0] or out_wave[-1] > grid[-1]:
+                raise ValueError('wave outside native grid')
+
+        if 'continuum' in f:
+            cont = f['continuum'][row]
+            has_lines = 'line_luminosity' in f
+            if wave is None:
+                if has_lines:
+                    out_wave = np.arange(np.ceil(grid[0]),
+                                         np.floor(grid[-1]) + 1.0, 1.0)
+                else:
+                    out_wave = grid
+
+            if wave is None and not has_lines:
+                flux = np.asarray(cont, dtype=float)
+            else:
+                flux = np.interp(out_wave, grid, cont)
+
+            if has_lines:
+                line_lum = f['line_luminosity'][row]
+                line_wave = f['line_wavelength'][:]
+                sigma = f['line_fwhm'][()] / 2.355
+                norm = 1.0 / (np.sqrt(2.0 * np.pi) * sigma)
+                # Add normalized Gaussian profiles (integrated Lsun).
+                for lum, center in zip(line_lum, line_wave):
+                    flux += lum * norm * np.exp(
+                        -0.5 * ((out_wave - center) / sigma) ** 2)
+        else:
+            sed = f['sed'][row]
+            if wave is None:
+                out_wave = grid
+                flux = np.asarray(sed, dtype=float)
+            else:
+                flux = np.interp(out_wave, grid, sed)
+
+    return out_wave, flux
 
 
 def assign(gal, rows, pool, model, rank_rng, blue_rng):

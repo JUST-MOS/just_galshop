@@ -1,0 +1,16 @@
+# Output is relative to this file. Use null for native sampling.
+output: custom_ssp.h5
+step_angstrom: 20
+# Generation uses all 260 packaged ages and can take a long time.
+fsps:
+  compute_vega_mags: false
+  vactoair_flag: false
+  imf_type: 1  # Chabrier. Check the mass calibration if changing IMF.
+  zcontinuous: 1
+  redshift_colors: 1
+  sfh: 0
+  add_stellar_remnants: true
+  dust1: 1.0  # Birth-cloud attenuation in the original generator
+  dust2: 0.0
+  add_neb_emission: false
+  add_neb_continuum: false

@@ -1,4 +1,4 @@
-workdir: physical-run
+workdir: broadband-run
 input:
   path: halos.h5
 observer:
@@ -21,16 +21,4 @@ sfh:
     first_bin: 18  # 9.8 <= log10(Mstar/Msun) < 11.8
     n_bins: 20
     per_type: 100
-sed:
-  settings:
-    ssp: ssp.h5
-    rank_filters:
-      - g: g.dat
-      - r: r.dat
-  model:
-    line_scale: 0.0   # the compact continuum grid does not resolve emission lines
-photometry:
-  settings:
-    filters:
-      - g: g.dat
-      - r: r.dat
+# Use the bundled 20 Angstrom SSPs, empirical lines and SDSS ugriz responses.

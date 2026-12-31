@@ -22,18 +22,16 @@ The historical `sfr` column stores **log specific SFR**. The assigned template a
 The same template may serve several galaxies. Use the relative bin and row IDs to read a rest-frame spectrum in Lsun/Å.
 
 ```python
-import h5py
-from galshop import Pipeline
+from galshop import Pipeline, read_spectrum
 
 with Pipeline('examples/quickstart/config.yaml') as p:
     cat = p.catalog()
     b = p.model.first_bin + int(cat['bin_index'][0])
     row = int(cat['pool_index'][0])
-    with h5py.File(p.sed_dir / f'bin_{b:03d}.h5', 'r') as f:
-        sed = f['sed'][row]
-    with h5py.File(p.sed_dir / 'grid.h5', 'r') as f:
-        wave = f['wave'][:]  # vacuum Angstrom
+    wave, sed = read_spectrum(p.sed_dir, b, row)
 ```
+
+New bins store `continuum` (Lsun/Å) and, when enabled, `line_luminosity` (Lsun), `line_wavelength` and `line_fwhm` (rest Å). For spectra with separate lines, `read_spectrum` samples the continuum and Gaussian profiles at 1 Å intervals by default. You can pass your own vacuum wavelength vector as `wave`. Interpolation preserves the resolution limit of the input continuum.
 
 The same row in `sfh-lib/bin_NNN.h5` gives the corresponding history in Msun/yr. A shared SED library can be used without the original SFH files.
 

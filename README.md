@@ -4,7 +4,7 @@
 
 GalSHOP connects the galaxy–halo relation to observable colours and luminosities. It populates dark matter halos with galaxies, assigns stellar populations at fixed stellar mass and integrates their spectra through your filters.
 
-**Input** — A [halo catalogue](docs/halo_catalog.md) with **halo mass** $M_{200\mathrm{m}}$, **comoving NFW scale radius** $r_s$, **comoving positions**, **physical peculiar velocities** and **3D dark matter velocity dispersion** (`vrms`). Specify the observer position, cosmology and [filter responses](docs/filters.md). Supply a galaxy spectral energy distribution (SED) library or the [inputs to build one](docs/parameters.md).
+**Input** — A [halo catalogue](docs/halo_catalog.md) with **halo mass** $M_{200\mathrm{m}}$, **comoving NFW scale radius** $r_s$, **comoving positions**, **physical peculiar velocities** and **3D dark matter velocity dispersion** (`vrms`). Specify the observer position, cosmology and [filter responses](docs/filters.md). GalSHOP builds a galaxy spectral energy distribution (SED) library from bundled data by default. You can also [supply your own library](docs/ssp.md).
 
 **Output** — **Multiband magnitudes**, including apparent magnitudes at the observed redshift and absolute magnitudes referenced to $z=0.1$, together with galaxy positions, velocities, redshifts, stellar masses, quenching states and template IDs.
 
@@ -21,7 +21,7 @@ galshop auto examples/quickstart/config.yaml
 
 With the dependencies already installed, the equivalent source command is `python -m galshop auto examples/quickstart/config.yaml`.
 
-The [example](examples/quickstart/config.yaml) populates 345 Bolshoi halos in a roughly 4° × 4° field and produces SDSS *g* and *r* magnitudes for 691 galaxies. It builds a small galaxy SED library from the supplied simple stellar population (SSP) spectra. Both filter curves are included, so the example runs without FSPS.
+The [example](examples/quickstart/config.yaml) populates 345 Bolshoi halos and gives SDSS *ugriz* magnitudes for 691 galaxies with the supplied seeds. It builds a galaxy SED library from the bundled 20 Å simple stellar population (SSP) spectra and 11 empirical emission lines. No FSPS installation or data download is required.
 
 Read the catalogue and print the first five $g-r$ colours.
 
@@ -42,9 +42,9 @@ print(colours[:5])
 | `hod` | Populate halos with centrals and satellites using the iHOD model of [Zu & Mandelbaum (2015)](https://doi.org/10.1093/mnras/stv2062). Draw stellar masses and assign quenching states as a function of halo mass. | `galaxies.h5` |
 | `random` | Optionally draw RA and Dec independently and uniformly within their limits. Give each point the observed redshift of a randomly chosen galaxy, sampled with replacement. | `random.h5` |
 | `sfh` | Draw star formation histories, dust attenuation and metallicity at fixed stellar mass for quiescent and star-forming galaxies. | `sfh-lib/` |
-| `sed` | Combine SSP spectra with each history, attenuate the continuum and optionally add nebular emission lines. | `sed-lib/` |
+| `sed` | Combine SSP spectra with each history, attenuate the continuum and store emission line luminosities separately. | `sed-lib/` |
 | `assign` | Match galaxies to templates by stellar mass and type. Correlate quiescent $g-r$ with halo mass separately for centrals and satellites. | `assignment.h5` |
-| `photometry` | Integrate redshifted spectra through filters at reference and observed redshifts. | `photometry.h5` |
+| `photometry` | Integrate the continuum and Gaussian emission lines through each filter at the reference and observed redshifts. | `photometry.h5` |
 | `observe` | Optionally apply evolution corrections and photometric noise. | `mock.h5` (extra columns and IDs) |
 
 Join the galaxy tables by `gala_id`. Spectra stay in the library. [Retrieve a spectrum](docs/outputs.md) by its mass bin and template row.
@@ -88,7 +88,7 @@ Each stage also has a Python method, such as `survey.hod()`. See [independent li
 
 Python ≥3.7 with NumPy, SciPy, h5py, Colossus, Numba and PyYAML. See [pyproject.toml](pyproject.toml) for version constraints.
 
-The default SDSS *ugriz* filters and the *g* and *r* curves used for template ranking come from python-fsps. To use them by name, install `python -m pip install '.[sdss]'` and configure the FSPS data. You can also [supply response files](docs/filters.md) for both steps. Building galaxy SEDs uses precomputed SSP spectra.
+Paper I used the original 5,994-point spectra. With the bundled 20 Å grid, the median absolute difference in adjacent SDSS colours was **0.075 mmag** at fixed template, with a 95th percentile of **0.311 mmag** over $0.005 \le z \le 0.45$. Nearly equal $g-r$ colours can swap ranks and change the template assigned to an individual galaxy. See [accuracy checks](docs/tests.md), [SSP and library options](docs/ssp.md) and [custom filters](docs/filters.md).
 
 | Directory | Contents |
 |---|---|

@@ -12,13 +12,14 @@ requires-python = ">=3.7"
 dependencies = ["numpy>=1.21,<2", "scipy>=1.6.2", "h5py>=3.8", "colossus>=1.2.19", "numba>=0.55", "PyYAML>=6"]
 
 [project.optional-dependencies]
-sdss = ["fsps>=0.4.3"]
+fsps = ["fsps>=0.4.3"]
 
 [tool.setuptools]
 packages = ["galshop"]
+include-package-data = false
 
 [project.scripts]
 galshop = "galshop.__main__:main"
 
 [tool.setuptools.package-data]
-galshop = ["default.yaml"]
+galshop = ["default.yaml", "assets/*.h5", "assets/*.npz", "assets/lines/*.csv", "assets/*.md"]

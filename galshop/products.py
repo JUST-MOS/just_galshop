@@ -32,7 +32,7 @@ def read_table(path, keys=None, *, bin_index=None):
         if bin_index is not None:
             check_bin(f, bin_index)
         names = f.keys() if keys is None else keys
-        return {k: f[k][:] for k in names}
+        return {k: f[k][()] for k in names}
 
 
 def available(path, *, bin_index=None):

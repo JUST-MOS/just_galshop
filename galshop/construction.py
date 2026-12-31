@@ -63,6 +63,10 @@ def build_spectra(folder, hist_folder, model, data, bands, log):
         log.info(f"Spectrum bin {index}")
         history = products.read_table(path_for(hist_folder, index), bin_index=index)
         result = pool.synthesize_bin(data, model, history, bands)
+        result["continuum"] = result.pop("sed")
+        if "line_luminosity" in result:
+            result["line_fwhm"] = model.stellar.line_fwhm
+            result["line_wavelength"] = np.array(list(stellar.LINES.values()), dtype=float)
         result["bin_idx"] = np.full(len(result["gt"]), index, dtype=int)
         products.write_table(path, result, bin_index=index)
     return folder

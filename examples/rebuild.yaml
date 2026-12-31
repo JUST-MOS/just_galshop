@@ -1,5 +1,5 @@
 # Rebuild run on the same geometry, HOD and SFH bins with an SSP library.
-workdir: rebuild-physical-run
+workdir: rebuild-broadband-run
 input:
   path: quickstart/halos.h5
 observer: [125, -174.792458, 125]  # comoving Mpc/h
@@ -19,14 +19,9 @@ sfh:
     n_bins: 20
     per_type: 4
 sed:
-  settings:
-    ssp: quickstart/ssp.h5
-    rank_filters:
-      - g: quickstart/g.dat
-      - r: quickstart/r.dat
   model:
     dust_index: -0.8
-    line_scale: 0.0
+    line_scale: 0.0  # continuum only
 photometry:
   settings:
     filters:

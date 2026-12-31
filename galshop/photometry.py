@@ -1,9 +1,14 @@
 """Direct photon-response AB integrals and optional survey effects."""
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 from numba import njit
+
+from .stellar import LINES
+
+LINE_CENTERS = np.array(list(LINES.values()), dtype=float)
 
 
 # SDSS main v2, (5-sigma magnitude, floor [mag], exponent slope).
@@ -40,15 +45,14 @@ class _SDSS(Filter):
 
 @lru_cache(None)
 def sdss(bands="ugriz"):
-    """Return FSPS SDSS curves sampled on the production 1 Angstrom grid."""
-    import fsps
-    filters = []
-    for name in bands:
-        w, t = fsps.get_filter("sdss_" + name).transmission
-        grid = np.arange(np.floor(w.min()), np.ceil(w.max()) + 1.)
-        transmission = np.interp(grid, w, t, left=0., right=0.)
-        grid.flags.writeable = transmission.flags.writeable = False
-        filters.append(_SDSS(name, grid, transmission))
+    """Load named SDSS bands as vacuum Angstrom grids and photon responses."""
+    with np.load(str(Path(__file__).parent / "assets" / "sdss.npz")) as data:
+        filters = []
+        for name in bands:
+            wave = data["wave_" + name]
+            response = data["response_" + name]
+            wave.flags.writeable = response.flags.writeable = False
+            filters.append(_SDSS(name, wave, response))
     return tuple(filters)
 
 
@@ -83,15 +87,57 @@ def _integrate(seds, picks, redshifts, wave, wavelengths, weights):
     return out
 
 
-def magnitudes(wave, seds, picks, z, filters, cosmology=None, *, absolute=False):
+@njit(nogil=True, boundscheck=True)
+def _add_lines(total, luminosity, centers, fwhm, picks, redshifts, wavelengths, weights):
+    """Add integrated line contributions to continuum totals in place.
+
+    Each pick selects a template's line luminosities in Lsun. Evaluate the
+    rest-frame Gaussian (centres and FWHM in Angstrom) on the observed
+    filter grid using the same weights and redshift convention as _integrate.
+    Only tails below machine precision relative to the peak are omitted.
+    """
+    eps = np.finfo(np.float64).eps
+    zmax = np.sqrt(-2.0 * np.log(eps))
+    sigma = fwhm / 2.355
+    half_width = sigma * zmax
+    norm = 1.0 / (sigma * np.sqrt(2.0 * np.pi))
+    nlines = centers.shape[0]
+    for i in range(total.shape[0]):
+        scale = 1.0 + redshifts[i]
+        row = picks[i]
+        acc = total[i]
+        for j in range(nlines):
+            low_obs = (centers[j] - half_width) * scale
+            high_obs = (centers[j] + half_width) * scale
+            if high_obs <= wavelengths[0] or low_obs >= wavelengths[-1]:
+                continue
+            low = np.searchsorted(wavelengths, low_obs)
+            high = np.searchsorted(wavelengths, high_obs)
+            if low >= high:
+                continue
+            lum = luminosity[row, j]
+            for k in range(low, high):
+                delta = wavelengths[k] / scale - centers[j]
+                x = delta / sigma
+                acc += weights[k] * lum * norm * np.exp(-0.5 * x * x)
+        total[i] = acc
+
+
+def magnitudes(wave, seds, picks, z, filters, cosmology=None, *, absolute=False,
+               line_luminosity=None, line_fwhm=10.):
     """Return uncalibrated AB arrays keyed by band for selected rest Lsun/Å spectra.
 
     z is one observation redshift per row. Absolute uses z=0.1 at 10 pc.
+    For separate lines supply integrated Lsun per template in LINES order,
+    and a common rest-frame FWHM in Angstrom. The SED then holds continuum.
     Complete wavelength coverage is required by the direct integration kernel.
     """
     picks = np.asarray(picks, dtype=np.intp)
     if np.any((picks < 0) | (picks >= len(seds))) or seds.shape[1] != len(wave):
         raise ValueError("SED index or wavelength dimension mismatch")
+    if line_luminosity is not None:
+        if line_luminosity.shape != (len(seds), len(LINE_CENTERS)) or line_fwhm <= 0:
+            raise ValueError("Supply one luminosity per template and line and a positive FWHM")
     if absolute:
         z = np.full(len(picks), .1)
         distance = 10.*PC
@@ -115,6 +161,8 @@ def magnitudes(wave, seds, picks, z, filters, cosmology=None, *, absolute=False)
         if w[0] < wave[0]*(1+z.max()) or w[-1] > wave[-1]*(1+z.min()):
             raise ValueError("Incomplete redshifted SED coverage for " + band.name)
         total = _integrate(seds, picks, z, wave, w, weights)
+        if line_luminosity is not None:
+            _add_lines(total, line_luminosity, LINE_CENTERS, line_fwhm, picks, z, w, weights)
         out[band.name] = -2.5*np.log10(total * scale)
     return out
 

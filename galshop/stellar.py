@@ -123,12 +123,13 @@ def _nearest(values, edges):
     return np.abs(values[:, None] - centers).argmin(axis=1)
 
 
-def spectra(data, wave, age, sfh, av, metallicity, model):
+def spectra(data, wave, age, sfh, av, metallicity, model, *, separate_lines=False):
     """Convolve sfh [Msun/yr] with SSPs for data, wave, age [Gyr], av [mag], metallicity, model.
 
-    Inputs follow histories() and grids(). Return physical log mass [log Msun],
-    log sSFR [1/yr], mass-weighted lookback age [Gyr] and rest L_lambda
-    [Lsun/Å] per galaxy.
+    Return log mass [Msun], log sSFR [1/yr], mass-weighted age [Gyr] and
+    rest L_lambda [Lsun/Å]. Use separate_lines=True on compact grids to
+    return continuum and integrated line_luminosity [Lsun] in LINES order.
+    The legacy combined spectrum requires resolved nebular profiles.
     """
     s = model.stellar
     # age decreases in lookback [Gyr]; -age is increasing integration time.
@@ -152,9 +153,16 @@ def spectra(data, wave, age, sfh, av, metallicity, model):
         line_ssfr = np.maximum(ssfr, _linear(s.sfms, mass-10.) - 1.)
         row = _nearest(mass, np.arange(8.4, 12.01, .2))
         col = _nearest(line_ssfr, np.arange(-13., -7.95, .2))
-        for line, center in LINES.items():
+        line_luminosity = np.empty((len(mass), len(LINES)))
+        for j, (line, center) in enumerate(LINES.items()):
             grid = _line_grid(Path(data.lines) / (line + "_corrected_flux_grid.csv"))
-            profile = np.exp(-.5*((wave-center)/(s.line_fwhm/2.355))**2)
-            profile /= np.trapz(profile, wave)
-            sed += (s.line_scale*grid[row, col]*1e42/3.828e33)[:, None]*profile
-    return dict(lgMs=mass, sfr=ssfr, age_mw=age_mw, sed=sed)
+            line_luminosity[:, j] = s.line_scale*grid[row, col]*1e42/3.828e33
+            if not separate_lines:
+                # Original high-resolution path for direct spectral comparisons.
+                profile = np.exp(-.5*((wave-center)/(s.line_fwhm/2.355))**2)
+                profile /= np.trapz(profile, wave)
+                sed += line_luminosity[:, j, None]*profile
+    out = dict(lgMs=mass, sfr=ssfr, age_mw=age_mw, sed=sed)
+    if separate_lines and s.line_scale:
+        out["line_luminosity"] = line_luminosity
+    return out

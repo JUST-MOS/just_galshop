@@ -22,20 +22,23 @@ def _filters(filters):
     return bands
 
 
-def _render_chunk(sl, wave, sed, local, z, bands, model, shift, out):
-    """Write one disjoint slice of apparent AB columns from indexed SEDs and z. Return None."""
-    apparent = magnitudes(wave, sed, local[sl], z[sl], bands, model.geometry)
+def _render_chunk(sl, wave, sed, local, z, bands, model, shift, out, lines, line_fwhm):
+    """Write apparent AB columns for slice sl from indexed SEDs and z; lines are integrated solar luminosity and line_fwhm rest Angstrom. Return None."""
+    apparent = magnitudes(wave, sed, local[sl], z[sl], bands, model.geometry,
+                          line_luminosity=lines, line_fwhm=line_fwhm)
     for key, m in apparent.items():
         out["m_"+key][sl] = m + (shift[sl] + model.apparent_delta)
 
 
 def _render(pool, picks, z, wave, bands, model, chunk, workers):
-    """Integrate selected rest SEDs at fixed and observed redshift and return calibrated columns."""
+    """Return calibrated columns for pool and picks at redshift z using rest-Angstrom wave and bands, with line luminosity in integrated solar luminosity."""
     if chunk <= 0 or workers <= 0:
         raise ValueError("chunk and workers must be positive")
-    sed, local = selected_seds(pool["sed"], picks)
+    sed, local, lines, stored_fwhm = selected_seds(pool["sed"], picks, pool.get("line_luminosity"))
+    line_fwhm = stored_fwhm if stored_fwhm is not None else model.stellar.line_fwhm
     unique, inverse = np.unique(local, return_inverse=True)
-    absolute = magnitudes(wave, sed, unique, None, bands, absolute=True)
+    absolute = magnitudes(wave, sed, unique, None, bands, absolute=True,
+                          line_luminosity=lines, line_fwhm=line_fwhm)
     out = {key: pool[key][picks] for key in ("gt", "lgMs", "sfr", "age_mw")}
     out.update(pool_index=picks, z=z)
     shift = calibration(model, out["gt"], out["lgMs"])
@@ -48,7 +51,7 @@ def _render(pool, picks, z, wave, bands, model, chunk, workers):
         raise ValueError("Photometry requires simulation cosmology.H0 and cosmology.Om0")
     _distances(model.geometry)  # Initialise the Colossus interpolation before starting threads.
     render = partial(_render_chunk, wave=wave, sed=sed, local=local, z=z, bands=bands,
-                     model=model, shift=shift, out=out)
+                     model=model, shift=shift, out=out, lines=lines, line_fwhm=line_fwhm)
     slices = (slice(i, i+chunk) for i in range(0, len(z), chunk))
     if workers == 1 or len(z) <= chunk:
         for sl in slices:

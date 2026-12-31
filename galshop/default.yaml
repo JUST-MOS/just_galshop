@@ -136,10 +136,10 @@ sfh:
 # 3. Stellar population synthesis
 sed:
   settings:
-    ssp: null               # SSP directory or compact HDF5 file
-    lines: null             # CSV grids required for nonzero line_scale
+    ssp: null               # null uses the packaged 20 Angstrom grid. Or supply an SSP directory or HDF5.
+    lines: null             # null uses the 11 bundled empirical line grids. Or supply a CSV directory.
     version: null           # optional data release label
-    rank_filters: null      # default FSPS SDSS g,r. Supply [ {g: g.dat}, {r: r.dat} ] for local copies.
+    rank_filters: null      # default bundled SDSS g,r. Supply [ {g: g.dat}, {r: r.dat} ] for local copies.
   model:
     dust_index: -0.7  # attenuation optical depth (Av/1.086)*(lambda/5500 A)^index
     line_fwhm: 10.0  # Gaussian FWHM [rest Angstrom]

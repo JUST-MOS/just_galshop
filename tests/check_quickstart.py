@@ -44,7 +44,13 @@ def check(config_path):
             assert "sfh" in f, f"{p} missing sfh"
     for p in sed_glob:
         with h5py.File(p, "r") as f:
-            assert "sed" in f, f"{p} missing sed"
+            assert f['continuum'].shape == (200, 480)
+            assert np.isfinite(f['continuum'][()]).all()
+            assert f['line_luminosity'].shape == (200, 11)
+            assert np.isfinite(f['line_luminosity'][()]).all()  # solar luminosities
+            assert np.isscalar(f['line_fwhm'][()]) and f['line_fwhm'][()] == 10.
+            assert f['gr'].shape == (100,)
+            assert np.isfinite(f['gr'][()]).all()
             assert "gt" in f, f"{p} missing gt"
 
     assign_h5 = workdir / "assignment.h5"
@@ -65,7 +71,7 @@ def check(config_path):
             assert ds in f, f"photometry.h5 missing {ds}"
         assert "sed" not in f
         p_ids = f["gala_id"][:]
-        for band in ("M_g", "m_g", "M_r", "m_r"):
+        for band in (prefix + b for prefix in ("M_", "m_") for b in "ugriz"):
             arr = f[band][:]
             assert np.all(np.isfinite(arr)), f"non-finite {band}"
 

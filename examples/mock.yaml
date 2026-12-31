@@ -1,8 +1,8 @@
 # Mock observation run reusing a shared SED library.
 assign:
   settings:
-    sed_library: quickstart/physical-run/sed-lib
-workdir: shared-physical-run
+    sed_library: quickstart/broadband-run/sed-lib
+workdir: shared-broadband-run
 input:
   path: quickstart/halos.h5
 observer: [125, -174.792458, 125]  # comoving Mpc/h
