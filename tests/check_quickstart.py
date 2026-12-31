@@ -32,6 +32,7 @@ def check(config_path):
             assert ds in f, f"galaxies.h5 missing {ds}"
         assert "sed" not in f
         gala_ids = f["gala_id"][:]
+        assert len(gala_ids) == 691, "unexpected Quick start galaxy count"
         masses = f["Ms"][:]
 
     sfh_glob = list((workdir / "sfh-lib").glob("bin_*.h5"))

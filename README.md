@@ -40,7 +40,7 @@ print(colours[:5])
 | Stage | Science | Product |
 |---|---|---|
 | `hod` | Populate halos with centrals and satellites using the iHOD model of [Zu & Mandelbaum (2015)](https://doi.org/10.1093/mnras/stv2062). Draw stellar masses and assign quenching states as a function of halo mass. | `galaxies.h5` |
-| `random` | Optionally draw RA and Dec independently and uniformly within their limits. Give each point the observed redshift of a randomly chosen galaxy, sampled with replacement. | `random.h5` |
+| `random` | Sample a rectangle uniformly in solid angle by drawing RA and sin(Dec) uniformly. Resample observed galaxy redshifts with replacement. | `random.h5` |
 | `sfh` | Draw star formation histories, dust attenuation and metallicity at fixed stellar mass for quiescent and star-forming galaxies. | `sfh-lib/` |
 | `sed` | Combine SSP spectra with each history, attenuate the continuum and store emission line luminosities separately. | `sed-lib/` |
 | `assign` | Match galaxies to templates by stellar mass and type. Correlate quiescent $g-r$ with halo mass separately for centrals and satellites. | `assignment.h5` |
@@ -65,6 +65,7 @@ galshop auto config.yaml
 Use `galshop init config.yaml` for a short template. The [full defaults](galshop/default.yaml) separate file paths and sampling controls under `settings` from physical parameters under `model`. Relative paths start at the YAML file's directory.
 
 - **Resume** with `auto`. It saves the initial resolved configuration in `workdir/config.full.yaml` and a detailed log per invocation in `workdir/logs/`. It reuses existing products without comparing settings. Choose a new work directory after changing parameters.
+  If a write was interrupted, move the incomplete file aside before resuming.
 - **Share a library** by setting `assign.settings.sed_library` to its directory. The [library bins](docs/parameters.md) use physical stellar masses and must cover the full galaxy sample. Rebuild older libraries in a fresh work directory. Without this setting, `auto` builds missing local bins under `workdir/sed-lib/`. The [shared-library example](examples/mock.yaml) uses the quick start results.
 - **Preview** with `galshop auto config.yaml --dry-run`. Individual commands create new files and do not overwrite existing catalogues.
 
@@ -86,7 +87,7 @@ Each stage also has a Python method, such as `survey.hod()`. See [independent li
 
 ## Requirements and layout
 
-Python ≥3.7 with NumPy, SciPy, h5py, Colossus, Numba and PyYAML. See [pyproject.toml](pyproject.toml) for version constraints.
+Python 3.7–3.12 with NumPy 1.x, SciPy, h5py, Colossus, Numba and PyYAML. See [pyproject.toml](pyproject.toml) for version constraints.
 
 Paper I used the original 5,994-point spectra. With the bundled 20 Å grid, the median absolute difference in adjacent SDSS colours was **0.075 mmag** at fixed template, with a 95th percentile of **0.311 mmag** over $0.005 \le z \le 0.45$. Nearly equal $g-r$ colours can swap ranks and change the template assigned to an individual galaxy. See [accuracy checks](docs/tests.md), [SSP and library options](docs/ssp.md) and [custom filters](docs/filters.md).
 

@@ -38,7 +38,7 @@ def _linear(pair, offset):
 
 
 def _blue_shape(s0, kappa, tau, t0, target, returned):
-    """Return s0 and kappa at target log sSFR using the production 800-point grid."""
+    """Return s0 and kappa at target log sSFR using the 800-point grid."""
     upper = t0/tau
     grid = np.linspace(.01, 8., 800)
     original = gamma(kappa+1)*gammainc(kappa+1, upper)
@@ -88,12 +88,14 @@ def histories(mass, gt, age, model, rng):
     sigma = _linear(p.drw_scatter, center)
     if sigma > 0:
         cov = sigma**2 * np.exp(-np.abs(np.subtract.outer(time, time))/p.drw_tau)
-        cov += np.eye(len(time))*1e-10  # Small regularization (model/drw.py)
+        cov += np.eye(len(time))*1e-10  # Small diagonal regularization for Cholesky
         drw = cholesky(cov, lower=True) @ rng.normal(size=(len(time), n))
         # Apply scatter in log space and renormalize.
         sfh = 10.**(np.log10(np.maximum(sfh, 1e-10)) + drw.T)
-        formed = np.log10(np.trapz(sfh, time)*(1-s.returned)) + 9
-        sfh *= 10.**(mass-formed)[:, None]
+
+    # Match surviving stellar mass on the SSP age grid even without DRW.
+    formed = np.log10(np.trapz(sfh, time)*(1-s.returned)) + 9
+    sfh *= 10.**(mass-formed)[:, None]
 
     a, b = _linear(p.Av_scatter, center), _linear(p.Z_scatter, center)
     cross = p.rho * a * b

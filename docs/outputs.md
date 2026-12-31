@@ -41,4 +41,4 @@ Set `random.enabled` to `true` and give `random.ra` and `random.dec` as pairs of
 
 Each point gets the observed redshift of a galaxy drawn at random from `galaxies.h5`. A galaxy can be drawn more than once. The resulting redshift distribution follows the catalogue in expectation, including fluctuations from large-scale structure.
 
-RA and Dec are drawn independently and uniformly in angle. This gives unequal densities per unit solid angle. For clustering measurements, construct randoms that follow your survey mask and radial selection function.
+The sampler draws RA and sin(Dec) independently and uniformly, giving constant density per unit solid angle inside the rectangle. It returns both coordinates in degrees. For clustering measurements, adapt the randoms to your survey mask and radial selection function.

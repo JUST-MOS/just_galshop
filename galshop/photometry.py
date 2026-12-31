@@ -11,7 +11,7 @@ from .stellar import LINES
 LINE_CENTERS = np.array(list(LINES.values()), dtype=float)
 
 
-# SDSS main v2, (5-sigma magnitude, floor [mag], exponent slope).
+# SDSS noise parameters (5-sigma magnitude, floor [mag], exponent slope).
 V2 = {"u": (21.03, .02, .248), "g": (22.78, .01, .322),
       "r": (22.53, .01, .321), "i": (22.18, .01, .314), "z": (20.43, .02, .329)}
 PC = 3.08567758e18  # cm
@@ -168,19 +168,19 @@ def magnitudes(wave, seds, picks, z, filters, cosmology=None, *, absolute=False,
 
 
 def calibration(model, gt, lgMs):
-    """Return the common November zero point for type gt and physical log mass."""
+    """Return the mass term [mag] for model, template type gt and physical lgMs."""
     a, b = model.cal_red
     c, d = model.cal_blue
     return np.where(gt == 0, a, c) + np.where(gt == 0, b, d)*(lgMs - model.cal_pivot)
 
 
 def v2_error(mag, band, params=V2):
-    """Return v2-model scatter [mag] from params (m5, floor, slope) for apparent magnitudes mag and band."""
+    """Return scatter [mag] from params (m5, floor, slope) for apparent magnitudes mag and band."""
     return _v2_from_params(mag, params[band])
 
 
 def _v2_from_params(mag, params):
-    """Return v2-model scatter [mag] from (m5, floor, slope) params for apparent magnitudes mag."""
+    """Return scatter [mag] from (m5, floor, slope) params for apparent magnitudes mag."""
     m5, floor, slope = params
     phot = (2.5/np.log(10.)/5.) * 10.**(slope*(mag-m5))
     return np.sqrt(floor**2 + phot**2).astype(np.float32)
@@ -192,7 +192,7 @@ def observe(cat, filters, *, ec=False, noise=False, z0=.1, sigma_max=1., seed=42
 
     ec: True (SDSS preset ec_pair), dict band -> [Q_red, Q_blue] or None.
     False: no EC. True requests SDSS preset; dicts map names.
-    noise: True (SDSS v2 preset from noise_params for _SDSS bands only), dict
+    noise: True (SDSS preset from noise_params for _SDSS bands only), dict
     band -> [m5, floor, slope] (explicit Gaussian model for any band), or callable sigma(mag). Missing dict
     entries disable that effect for that band.
     """

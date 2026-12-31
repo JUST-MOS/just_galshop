@@ -204,10 +204,13 @@ class TestGalSHOPPipeline(unittest.TestCase):
         yaml_main = yaml.safe_dump(dict(self.cfg, input=dict(self.cfg["input"], path="in.h5"), output={"path": "out.h5"}))
         yaml_alt = yaml.safe_dump({"output": {"path": "alt.h5"}})
         texts = {'run.yaml': yaml_main, 'other.yaml': yaml_alt}
+        read_text = Path.read_text
 
         def fake_read_text(pself, *a, **kw):
             """Return canned YAML text keyed by file basename."""
-            return texts[Path(pself).name]
+            if pself.name in texts:
+                return texts[pself.name]
+            return read_text(pself, *a, **kw)
 
         with patch.object(h5py, 'File', side_effect=fake_file), \
              patch.object(Path, 'read_text', fake_read_text), patch('sys.stdout', io.StringIO()):

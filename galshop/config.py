@@ -9,7 +9,7 @@ from colossus.cosmology.cosmology import Cosmology
 
 @dataclass(frozen=True)
 class Data:
-    """Directories containing the spectra, empirical lines and November pool."""
+    """Paths to SSP spectra, empirical line tables and the SED library."""
     ssp: Path
     lines: Optional[Path] = None
     pool: Optional[Path] = None
@@ -73,13 +73,13 @@ class Population:
     drw_tau: float = 2.
 
 
-# config/parameters.py rb_params_f, modelMag at z=0.03-0.05.
+# Fits to SDSS modelMag at z=0.03-0.05.
 RED = Population((1.5046, .9869), (.9993, .0245), (10.8712, .0244),
                  (1.2473, -.0419), (.1097, -.0052), (-.0736, .1148),
-                 (.03, 0.), (.1, 0.), (.08, -.03), .1)  # rT159C median
+                 (.03, 0.), (.1, 0.), (.08, -.03), .1)  # Quiescent median
 BLUE = Population((1.2097, .9405), (1.5131, .0040), (9.5473, .0416),
                   (1.9164, -.0820), (.7211, .3588), (-.2831, .3434),
-                  (.25, 0.), (.2, 0.), (.40, 0.), .4)  # bT5SC_new median
+                  (.25, 0.), (.2, 0.), (.40, 0.), .4)  # Star-forming median
 
 
 @dataclass(frozen=True)
@@ -127,6 +127,7 @@ class Model:
     apparent_delta: float = -.10348171289556268
     observer: tuple = (0., 0., 0.)  # comoving Mpc/h
     rsd: bool = True
+    calibration: bool = True
 
     @property
     def h(self):

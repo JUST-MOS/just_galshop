@@ -1,4 +1,4 @@
-"""Input mappings and observer-frame geometry, following model/hod.py."""
+"""Halo input mappings and observer-frame geometry."""
 from functools import lru_cache
 
 import numpy as np
@@ -61,8 +61,6 @@ def _chi_to_z(geometry, dense=False):
 
 def select(halos, model):
     """Return host columns above the linear M200m threshold, preserving order."""
-    if model.name != "observer":
-        return model.reference_select(halos)
     keep = halos["mass"] > 10.**model.log_host_min
     return {key: val[keep] for key, val in halos.items()}
 
@@ -73,8 +71,6 @@ def sky(gal, model, central_z=None):
     Positions are comoving Mpc/h and velocities physical km/s. An optional
     central_z vector replaces distance redshifts for the leading centrals only.
     """
-    if model.name != "observer":
-        return model.reference_sky(gal, central_z)
     x = gal["x"] - model.observer[0]
     y = gal["y"] - model.observer[1]
     z = gal["z_pos"] - model.observer[2]
@@ -94,7 +90,7 @@ def sky(gal, model, central_z=None):
 
 
 def random_catalog(gal, settings):
-    """Build legacy random catalog from galaxy z_obs.
+    """Sample a rectangle uniformly in solid angle and resample galaxy z_obs.
 
     Args:
         gal: dict with 'z_obs' vector (dimensionless redshift).
@@ -112,6 +108,7 @@ def random_catalog(gal, settings):
     n = len(gal['z_obs']) * settings['multiplier']
     rng = np.random.RandomState(settings['seed'])
     ra = rng.uniform(ra_bounds[0], ra_bounds[1], size=n) % 360.0
-    dec = rng.uniform(dec_bounds[0], dec_bounds[1], size=n)
+    sin_min, sin_max = np.sin(np.deg2rad(dec_bounds))
+    dec = np.rad2deg(np.arcsin(rng.uniform(sin_min, sin_max, size=n)))
     z_obs = rng.choice(gal['z_obs'], size=n, replace=True)
     return {'ra': ra, 'dec': dec, 'z_obs': z_obs}

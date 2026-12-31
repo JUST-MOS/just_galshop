@@ -199,6 +199,9 @@ def load_config(config, *, base_config=None):
 
     flat_keys = {"runtime", "filters", "data", "stellar", "observation",
                  "selection", "calibration", "library", "rank", "rank_filters"}
+    # Catalogues saved before the switch always used calibrated magnitudes.
+    if base_config is not None and "calibration" not in base_config["calibration"]:
+        base_config = dict(base_config, calibration=dict(base_config["calibration"], calibration=True))
     # Keep the original in-memory API for existing column dictionaries.
     if flat_keys.intersection(override) or ("hod" in override and
             not {"model", "settings"}.intersection(override["hod"])):

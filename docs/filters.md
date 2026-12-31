@@ -24,6 +24,8 @@ The AB flux density is ∫R fν d ln λ / ∫R d ln λ with a zero point of 3631
 
 The default calibration adds `a + b (lgMs − 10.4) − 2.5 log10(1.1)` once to both magnitudes. Custom bands inherit this common offset. They have no independent survey calibration.
 
+Set `photometry.model.calibration` to `false` to skip the full offset for all bands. This leaves the integrated AB magnitudes unchanged before optional evolution and noise. To tune the coefficients and offsets, see the [parameter table](../galshop/default.yaml).
+
 ## Evolution and noise
 
 Both effects default to off. The value `true` uses SDSS presets and requires built-in SDSS responses. For custom bands use explicit parameters. These numbers illustrate the format only.

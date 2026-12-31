@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Please cite GalSHOP and record the version or commit used in your analysis."
+type: software
+title: "GalSHOP: Galaxy Synthesis from Halo Occupation and Stellar Populations"
+authors:
+  - family-names: Li
+    given-names: Xin
+repository-code: "https://github.com/saterpose/GalSHOP"
+license: MIT
+version: "0.1.0"

@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Build and install the wheel with its dependencies
+        run: |
+          python -m pip wheel . --no-deps --wheel-dir dist
+          python -m pip install dist/*.whl
+          python -m pip check
+      - name: Run portable tests
+        run: python -m unittest discover -s tests -v
+      - name: Run the installed wheel on the Quick start catalogue twice
+        run: |
+          python -I - <<'PY'
+          import runpy
+          from pathlib import Path
+          from importlib.util import find_spec
+
+          assert Path(find_spec("galshop").origin).resolve().parent != Path("galshop").resolve()
+          check = runpy.run_path("tests/check_quickstart.py")["check"]
+          check("examples/quickstart/config.yaml")
+          PY

@@ -36,7 +36,7 @@ seeds:
   noise: 42
 
 # 1. Halo occupation and halo quenching
-# iHOD prescription after Zu & Mandelbaum (2015), with production parameters.
+# iHOD prescription after Zu & Mandelbaum (2015), with Paper I parameters.
 hod:
   settings:
     batches: 60             # number of HOD batches, capped by retained halo count; impacts draw order
@@ -82,7 +82,7 @@ random:
   multiplier: 10
   seed: 42
   ra: null                  # [min, max], use continuous angles through the meridian
-  dec: null                 # [min, max], uniform in Dec as in the legacy catalogue
+  dec: null                 # [min, max] in degrees, sampled uniformly in sin(Dec)
 
 # 2. Star formation histories
 sfh:
@@ -93,7 +93,7 @@ sfh:
     seed: 0                 # RNG seed for library construction
   model:
     # Stellar population and SFMS; physical log10 Msun masses, SFMS log sSFR per yr.
-    # config/parameters.py rb_params_f and stellar.py, fitted locally at z=0.03-0.05.
+    # Stellar population parameters fitted at z=0.03-0.05.
     # With D=lgMs-pivot, pairs give intercept + slope*D unless noted.
     # Smooth SFR [Msun/yr] = 10^s0 * u^kappa * exp(-u) after onset,
     # u=(t0-lookback age)/tau. t0 and tau = first [Gyr] * 10^(second*D).
@@ -101,7 +101,7 @@ sfh:
     # shape_scatter [dex] varies log t0 (red) or target log sSFR (blue).
     # Av_scatter [mag] and Z_scatter [dex] have correlation rho.
     # DRW scatter [dex] in log SFR and correlation time drw_tau [Gyr].
-    # Zero DRW amplitude skips the production DRW renormalization too.
+    # Zero amplitude skips the perturbation. All histories are mass-normalized.
     red:
       s0: [1.5046, 0.9869]
       kappa: [0.9993, 0.0245]
@@ -165,10 +165,14 @@ photometry:
     # SED must cover all filter nodes at z_obs and reference z=0.1 (M at 10 pc).
     filters: [u, g, r, i, z]
   model:
-    # Photometric calibration; physical log10 Msun masses. Recompute photometry only.
-    # Add a + b*(lgMs-cal_pivot) + delta [mag] using cal_red or cal_blue.
-    # December convention delta=-2.5*log10(1.1) once on M and m. absolute_delta
-    # applies to SDSS M only. Custom M and m both use apparent_delta.
+    # Recompute photometry after changing calibration. No new SEDs are needed.
+    calibration: true       # false skips the entire offset for both M and m
+    # Add a + b*(lgMs-cal_pivot) + delta [mag] once, before EC and noise.
+    # lgMs and cal_pivot are physical log10(Mstar/Msun) for the template grid.
+    # [a (mag), b (mag/dex)] for quiescent (cal_red) and star-forming (cal_blue).
+    # Both deltas default to -2.5*log10(1.1) mag. Built-in SDSS M uses
+    # absolute_delta. All m and custom M use apparent_delta. Custom bands
+    # inherit the same correction without an independent survey calibration.
     cal_red: [-0.275, 0.085]
     cal_blue: [-0.207, -0.058]
     cal_pivot: 10.4
@@ -182,8 +186,8 @@ observe:
     noise: false            # true for SDSS or {X: [m5, floor, slope]}
     z0: 0.1                 # reference redshift for EC
     sigma_max: 1.0          # max magnitude error for injection; inject below or equal
-    ec_pair: [1.8, 0.8]     # Q for red, blue [mag per unit redshift], mag_ec.py
-    noise_params:           # SDSS main v2, 5-sigma depth [AB mag], floor [mag], slope [1/mag]
+    ec_pair: [1.8, 0.8]     # Q for red, blue [mag per unit redshift]
+    noise_params:           # SDSS, 5-sigma depth [AB mag], floor [mag], slope [1/mag]
       u: [21.03, 0.02, 0.248]
       g: [22.78, 0.01, 0.322]
       r: [22.53, 0.01, 0.321]

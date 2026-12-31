@@ -27,7 +27,7 @@ def _render_chunk(sl, wave, sed, local, z, bands, model, shift, out, lines, line
     apparent = magnitudes(wave, sed, local[sl], z[sl], bands, model.geometry,
                           line_luminosity=lines, line_fwhm=line_fwhm)
     for key, m in apparent.items():
-        out["m_"+key][sl] = m + (shift[sl] + model.apparent_delta)
+        out["m_"+key][sl] = m + shift[sl] if model.calibration else m
 
 
 def _render(pool, picks, z, wave, bands, model, chunk, workers):
@@ -41,11 +41,17 @@ def _render(pool, picks, z, wave, bands, model, chunk, workers):
                           line_luminosity=lines, line_fwhm=line_fwhm)
     out = {key: pool[key][picks] for key in ("gt", "lgMs", "sfr", "age_mw")}
     out.update(pool_index=picks, z=z)
-    shift = calibration(model, out["gt"], out["lgMs"])
+    shift = None
+    if model.calibration:
+        mass_term = calibration(model, out["gt"], out["lgMs"])
+        shift = mass_term + model.apparent_delta
     for band in bands:
-        # Custom filters always follow the lc_hd zero-point convention.
-        delta = model.absolute_delta if isinstance(band, _SDSS) else model.apparent_delta
-        out["M_"+band.name] = absolute[band.name][inverse] + (shift + delta)
+        # Custom filters share the apparent-magnitude offset for M and m.
+        mag = absolute[band.name][inverse]
+        if model.calibration:
+            delta = model.absolute_delta if isinstance(band, _SDSS) else model.apparent_delta
+            mag += mass_term + delta
+        out["M_"+band.name] = mag
         out["m_"+band.name] = np.empty(len(z))
     if model.geometry is None:
         raise ValueError("Photometry requires simulation cosmology.H0 and cosmology.Om0")
@@ -66,7 +72,7 @@ def _render(pool, picks, z, wave, bands, model, chunk, workers):
 def replay(mock, model, library, filters=None, *, cache=None, chunk=8192, workers=1, log=None):
     """Recompute a nonempty Mock slice using only bin_index, pool_index, gala_id and z.
 
-    Return the 18 production columns for ugriz, preserving input order. The
+    Return the 18 catalogue columns for ugriz, preserving input order. The
     library must be the one that generated the row indices.
     """
     bands = _filters(filters)
